@@ -88,7 +88,9 @@ enum class ObsCloseCode(
     companion object {
         fun find(code: Short?): ObsCloseCode? =
             code?.let {
-                ObsCloseCode.entries.find { it.value == code }
+                ObsCloseCode.entries.find { closeCode ->
+                    closeCode.value == code
+                }
             }
     }
 }

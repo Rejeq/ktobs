@@ -123,18 +123,19 @@ private suspend fun WsSession.identifySession(
         }
     } catch (e: ClosedReceiveChannelException) {
         val code = getCloseReason()?.code
-        when (ObsCloseCode.find(code)) {
-            // AuthenticationFailed can also be thrown if we do not provide
-            // password when it required or when password field is not a
-            // string. We handle both cases, so we can be sure that the password
-            // is incorrect
+
+        // AuthenticationFailed can also be thrown if we do not provide
+        // password when it required or when password field is not a
+        // string. We handle both cases, so we can be sure that the password
+        // is incorrect
+        throw when (ObsCloseCode.find(code)) {
             ObsCloseCode.AuthenticationFailed ->
-                throw ObsAuthException(AuthError.InvalidPassword)
+                ObsAuthException(AuthError.InvalidPassword)
 
             ObsCloseCode.UnsupportedRpcVersion ->
-                throw ObsAuthException(AuthError.InvalidRpc(RPC_VERSION))
+                ObsAuthException(AuthError.InvalidRpc(RPC_VERSION))
 
-            else -> throw e
+            else -> e
         }
     }
 }

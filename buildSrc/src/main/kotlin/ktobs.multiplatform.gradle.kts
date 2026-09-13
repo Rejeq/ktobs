@@ -1,8 +1,8 @@
 @file:OptIn(ExperimentalWasmDsl::class)
 
-import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 plugins {
     kotlin("multiplatform")
@@ -15,7 +15,6 @@ val javaTarget = projectLibs.getVersion("java-target")
 
 kotlin {
     jvm {
-        @OptIn(ExperimentalKotlinGradlePluginApi::class)
         compilerOptions {
             jvmTarget = JvmTarget.fromTarget(javaTarget)
         }
@@ -40,7 +39,6 @@ kotlin {
 
     // According to https://kotlinlang.org/docs/native-target-support.html
     // Tier 1
-    macosX64()
     macosArm64()
     iosSimulatorArm64()
     iosX64()
@@ -49,11 +47,9 @@ kotlin {
     linuxX64()
     linuxArm64()
     watchosSimulatorArm64()
-    watchosX64()
     watchosArm32()
     watchosArm64()
     tvosSimulatorArm64()
-    tvosX64()
     tvosArm64()
     iosArm64()
 
@@ -64,6 +60,17 @@ kotlin {
     androidNativeX86()
     androidNativeX64()
     watchosDeviceArm64()
+
+    addDeprecatedAppleX64Targets()
+}
+
+// Deprecated since Kotlin 2.3.20, see
+// https://kotlinlang.org/docs/native-target-support.html
+@Suppress("DEPRECATION")
+fun KotlinMultiplatformExtension.addDeprecatedAppleX64Targets() {
+    macosX64()
+    watchosX64()
+    tvosX64()
 }
 
 fun Project.isDependOnKtor(): Boolean = this.name == "ktobs-ktor" || isTests()

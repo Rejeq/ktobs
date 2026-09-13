@@ -92,18 +92,16 @@ fun main(): Unit =
                 // Wait for any incoming events
                 delay(500)
             }
-        } catch (e: Exception) {
-            val msg =
-                when (e) {
-                    is ObsAuthException -> "Auth failed: $e"
-                    is UnresolvedAddressException -> "Unknown host: $e"
-                    is ConnectTimeoutException -> "Connection timeout: $e"
-                    is ConnectException -> "Connection refused: $e"
-                    is ObsRequestException -> "Request failed: $e"
-                    else -> throw e
-                }
-
-            println(msg)
+        } catch (e: ObsAuthException) {
+            println("Auth failed: $e")
+        } catch (e: UnresolvedAddressException) {
+            println("Unknown host: $e")
+        } catch (e: ConnectTimeoutException) {
+            println("Connection timeout: $e")
+        } catch (e: ConnectException) {
+            println("Connection refused: $e")
+        } catch (e: ObsRequestException) {
+            println("Request failed: $e")
         }
 
         client.close()

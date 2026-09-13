@@ -19,7 +19,7 @@ kotlin {
             implementation(libs.ktor.json)
         }
 
-        val defaultUtils by creating {
+        val defaultUtils = create("defaultUtils") {
             dependsOn(commonTest.get())
 
             dependencies {
@@ -34,7 +34,7 @@ kotlin {
             it.get().dependsOn(defaultUtils)
         }
 
-        val webUtils by creating {
+        val webUtils = create("webUtils") {
             dependsOn(commonTest.get())
 
             dependencies {

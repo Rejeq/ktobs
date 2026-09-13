@@ -9,9 +9,6 @@ import com.rejeq.ktobs.ReceivedUnexpectedUuid
 import com.rejeq.ktobs.WsSession
 import com.rejeq.ktobs.receiveOpCode
 import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
-import io.ktor.client.plugins.websocket.receiveDeserialized
-import io.ktor.client.plugins.websocket.sendSerialized
-import io.ktor.serialization.WebsocketDeserializeException
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
 import kotlinx.coroutines.CancellationException
@@ -23,19 +20,19 @@ import kotlinx.serialization.json.Json
  * Wraps a Ktor WebSocket session to provide OBS WebSocket protocol support.
  *
  * @property ws The underlying Ktor WebSocket session
+ * @property codec The wire codec used to encode and decode messages
  */
 class KtorWsSession(
     val ws: DefaultClientWebSocketSession,
     override val json: Json,
+    private val codec: ObsWireCodec = JsonWireCodec(json),
 ) : WsSession {
     override suspend fun receiveMessage(): ObsMessage =
-        try {
-            ws.receiveDeserialized<ObsMessage>()
-        } catch (e: WebsocketDeserializeException) {
-            throw SerializationException(e)
-        }
+        codec.decode(ws.incoming.receive())
 
-    override suspend fun sendMessage(msg: ObsMessage) = ws.sendSerialized(msg)
+    override suspend fun sendMessage(msg: ObsMessage) {
+        ws.outgoing.send(codec.encode(msg))
+    }
 
     override suspend fun getCloseReason(): ObsCloseReason? =
         ws.closeReason.await()?.let { reason ->

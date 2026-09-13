@@ -14,6 +14,10 @@ kotlin {
             implementation(libs.ktor.json)
             implementation(libs.ktor.websocket)
         }
+
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
     }
 }
 

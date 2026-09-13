@@ -10,6 +10,8 @@ import io.ktor.client.plugins.websocket.*
 import io.ktor.client.request.header
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
+import io.ktor.websocket.CloseReason
+import io.ktor.websocket.close
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
@@ -48,6 +50,14 @@ class ObsSessionBuilder(
         }
 
     /**
+     * The wire codec used to encode and decode messages.
+     *
+     * Defaults to [JsonWireCodec] built over [json]. Provide a custom
+     * [ObsWireCodec] implementation to use another wire encoding.
+     */
+    var codec: ObsWireCodec? = null
+
+    /**
      * Creates and initializes a new session.
      *
      * @param ctx The coroutine context for running the session
@@ -58,6 +68,8 @@ class ObsSessionBuilder(
     suspend fun build(
         ctx: CoroutineContext = EmptyCoroutineContext,
     ): ObsSession {
+        val wsCodec = codec ?: JsonWireCodec(json)
+
         val wsRaw =
             client.webSocketSession(
                 method = HttpMethod.Get,
@@ -66,11 +78,13 @@ class ObsSessionBuilder(
             ) {
                 header(
                     HttpHeaders.SecWebSocketProtocol,
-                    "obswebsocket.json",
+                    wsCodec.subprotocol,
                 )
             }
 
-        val ws = KtorWsSession(wsRaw, json)
+        checkNegotiation(wsRaw, wsCodec)
+
+        val ws = KtorWsSession(wsRaw, json, wsCodec)
         val session = ws.authSession(password, eventSubs, onEvent)
 
         CoroutineScope(ctx).launch {
@@ -89,6 +103,8 @@ class ObsSessionBuilder(
      * @throws Exception if connection fails
      */
     suspend fun connect(block: suspend ObsSession.() -> Unit) {
+        val wsCodec = codec ?: JsonWireCodec(json)
+
         client.webSocket(
             method = HttpMethod.Get,
             host = host,
@@ -96,11 +112,13 @@ class ObsSessionBuilder(
             request = {
                 header(
                     HttpHeaders.SecWebSocketProtocol,
-                    "obswebsocket.json",
+                    wsCodec.subprotocol,
                 )
             },
         ) {
-            val ws = KtorWsSession(this, json)
+            checkNegotiation(this, wsCodec)
+
+            val ws = KtorWsSession(this, json, wsCodec)
             val session = ws.authSession(password, eventSubs, onEvent)
 
             launch {
@@ -109,5 +127,39 @@ class ObsSessionBuilder(
 
             session.block()
         }
+    }
+
+    /**
+     * Fails fast when the server did not negotiate the subprotocol the
+     * codec requires.
+     *
+     * Servers unaware of an encoding silently ignore the subprotocol
+     * header and keep speaking JSON, so a mismatched negotiation must not
+     * be discovered through misdecoded frames.
+     *
+     * @throws IllegalStateException if the negotiated subprotocol differs
+     *         from the one required by [codec]
+     */
+    private suspend fun checkNegotiation(
+        ws: ClientWebSocketSession,
+        codec: ObsWireCodec,
+    ) {
+        val negotiated =
+            ws.call.response.headers[HttpHeaders.SecWebSocketProtocol]
+        if (!codec.requiresNegotiation || negotiated == codec.subprotocol) {
+            return
+        }
+
+        ws.close(
+            CloseReason(
+                CloseReason.Codes.PROTOCOL_ERROR,
+                "Unsupported subprotocol",
+            ),
+        )
+        error(
+            "Server did not negotiate the '${codec.subprotocol}' " +
+                "subprotocol (got '${negotiated ?: "none"}'). It likely " +
+                "does not support this wire encoding",
+        )
     }
 }

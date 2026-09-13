@@ -11,6 +11,8 @@ import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 
 fun runObsTest(
+    subs: ObsEventSubs = ObsEventSubs.None,
+    eventHandler: ObsEventHandler? = null,
     setup: suspend (ObsSession).() -> Unit = {},
     cleanup: suspend (ObsSession).() -> Unit = {},
     test: suspend (ObsSession).() -> Unit,
@@ -30,7 +32,8 @@ fun runObsTest(
                 host = "127.0.0.1"
                 port = 4455
                 password = "12345678"
-                eventSubs = ObsEventSubs.None
+                eventSubs = subs
+                onEvent = eventHandler
             }
 
         session.connect {

@@ -71,7 +71,7 @@ class ObsSessionBuilder(
             }
 
         val ws = KtorWsSession(wsRaw, json)
-        val session = ws.authSession(password, eventSubs)
+        val session = ws.authSession(password, eventSubs, onEvent)
 
         CoroutineScope(ctx).launch {
             receiver(session)

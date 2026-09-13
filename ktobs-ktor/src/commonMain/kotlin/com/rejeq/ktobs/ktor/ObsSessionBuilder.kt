@@ -58,6 +58,8 @@ class ObsSessionBuilder(
      * @param ctx The coroutine context for running the session
      * @return An authenticated [ObsSession]
      * @throws ObsAuthException if authentication fails
+     * @throws ObsNegotiationException if the server does not support the
+     *         codec's subprotocol
      * @throws Exception if connection fails
      */
     suspend fun build(
@@ -93,6 +95,8 @@ class ObsSessionBuilder(
      *
      * @param block The code block to execute within the session
      * @throws ObsAuthException if authentication fails
+     * @throws ObsNegotiationException if the server does not support the
+     *         codec's subprotocol
      * @throws Exception if connection fails
      */
     suspend fun connect(block: suspend ObsSession.() -> Unit) {
@@ -128,8 +132,8 @@ class ObsSessionBuilder(
      * header and keep speaking JSON, so a mismatched negotiation must not
      * be discovered through misdecoded frames.
      *
-     * @throws IllegalStateException if the negotiated subprotocol differs
-     *         from the one required by [codec]
+     * @throws ObsNegotiationException if the negotiated subprotocol
+     *         differs from the one required by [codec]
      */
     private suspend fun checkNegotiation(
         ws: ClientWebSocketSession,
@@ -147,10 +151,28 @@ class ObsSessionBuilder(
                 "Unsupported subprotocol",
             ),
         )
-        error(
-            "Server did not negotiate the '${codec.subprotocol}' " +
-                "subprotocol (got '${negotiated ?: "none"}'). It likely " +
-                "does not support this wire encoding",
-        )
+        throw ObsNegotiationException(codec.subprotocol, negotiated)
     }
 }
+
+/**
+ * Thrown when the server did not negotiate the web socket subprotocol the
+ * configured [ObsWireCodec] requires.
+ *
+ * Servers unaware of an encoding silently ignore the subprotocol header
+ * and keep speaking JSON, so a mismatch must not be discovered through
+ * misdecoded frames. Callers can catch this type to fall back to a codec
+ * the server supports, e.g. [JsonWireCodec].
+ *
+ * @property expected The subprotocol required by the codec
+ * @property negotiated The subprotocol the server agreed on, or `null` if
+ *         it did not respond with one
+ */
+class ObsNegotiationException(
+    val expected: String,
+    val negotiated: String?,
+) : IllegalStateException(
+    "Server did not negotiate the '$expected' subprotocol " +
+        "(got '${negotiated ?: "none"}'). It likely does not support " +
+        "this wire encoding, use a codec the server supports instead",
+)

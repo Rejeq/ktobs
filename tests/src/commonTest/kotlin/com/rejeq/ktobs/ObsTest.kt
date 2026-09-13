@@ -1,18 +1,19 @@
 package com.rejeq.ktobs
 
+import com.rejeq.ktobs.ktor.JsonWireCodec
 import com.rejeq.ktobs.ktor.ObsSessionBuilder
+import com.rejeq.ktobs.ktor.ObsWireCodec
 import com.rejeq.ktobs.request.general.getVersion
 import io.ktor.client.plugins.websocket.*
-import io.ktor.serialization.kotlinx.*
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
-import kotlinx.serialization.json.Json
 import kotlin.test.assertEquals
 
 fun runObsTest(
     subs: ObsEventSubs = ObsEventSubs.None,
     eventHandler: ObsEventHandler? = null,
+    codec: ObsWireCodec = JsonWireCodec(),
     setup: suspend (ObsSession).() -> Unit = {},
     cleanup: suspend (ObsSession).() -> Unit = {},
     test: suspend (ObsSession).() -> Unit,
@@ -21,8 +22,6 @@ fun runObsTest(
         httpClient {
             install(WebSockets) {
                 pingIntervalMillis = 20_000
-                contentConverter =
-                    KotlinxWebsocketSerializationConverter(Json)
             }
         }
 
@@ -34,6 +33,7 @@ fun runObsTest(
                 password = "12345678"
                 eventSubs = subs
                 onEvent = eventHandler
+                this.codec = codec
             }
 
         session.connect {

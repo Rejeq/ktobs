@@ -52,8 +52,9 @@ class ObsSessionBuilder(
     /**
      * The wire codec used to encode and decode messages.
      *
-     * Defaults to [JsonWireCodec] built over [json]. Provide a custom
-     * [ObsWireCodec] implementation to use another wire encoding.
+     * Defaults to [JsonWireCodec] built over [json]. Set this to
+     * [MsgPackWireCodec] to connect via the `obswebsocket.msgpack`
+     * subprotocol, or provide a custom [ObsWireCodec] implementation.
      */
     var codec: ObsWireCodec? = null
 

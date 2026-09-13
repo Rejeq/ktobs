@@ -23,7 +23,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.cio.CIO
 import io.ktor.client.network.sockets.ConnectTimeoutException
 import io.ktor.client.plugins.websocket.WebSockets
-import io.ktor.serialization.kotlinx.KotlinxWebsocketSerializationConverter
 import io.ktor.util.network.UnresolvedAddressException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -50,8 +49,6 @@ fun main(): Unit =
             HttpClient(CIO) {
                 install(WebSockets) {
                     pingIntervalMillis = 20_000
-                    contentConverter =
-                        KotlinxWebsocketSerializationConverter(Json)
                 }
             }
 

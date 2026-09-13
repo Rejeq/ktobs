@@ -36,6 +36,17 @@ class WireCodecTest {
     }
 
     @Test
+    fun msgPackRoundTripsMessages() {
+        val codec = MsgPackWireCodec(Json)
+
+        val frame = codec.encode(msg)
+        assertIs<Frame.Binary>(frame)
+
+        val decoded = codec.decode(frame)
+        assertMessageEquals(msg, decoded)
+    }
+
+    @Test
     fun jsonCodecRejectsBinaryFrames() {
         assertFailsWith<SerializationException> {
             JsonWireCodec(Json).decode(
@@ -45,9 +56,21 @@ class WireCodecTest {
     }
 
     @Test
+    fun msgPackCodecRejectsTextFrames() {
+        assertFailsWith<SerializationException> {
+            MsgPackWireCodec(Json).decode(Frame.Text("[]"))
+        }
+    }
+
+    @Test
     fun wireCodecsUseProtocolSubprotocols() {
         assertEquals("obswebsocket.json", JsonWireCodec(Json).subprotocol)
+        assertEquals(
+            "obswebsocket.msgpack",
+            MsgPackWireCodec(Json).subprotocol,
+        )
         assertEquals(false, JsonWireCodec(Json).requiresNegotiation)
+        assertEquals(true, MsgPackWireCodec(Json).requiresNegotiation)
     }
 
     private fun assertMessageEquals(

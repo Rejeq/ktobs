@@ -45,7 +45,6 @@ fun main() = runBlocking {
     val client = HttpClient(CIO) {
         install(WebSockets) {
             pingIntervalMillis = 20_000
-            contentConverter = KotlinxWebsocketSerializationConverter(Json)
         }
     }
 

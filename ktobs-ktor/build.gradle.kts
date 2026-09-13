@@ -9,6 +9,7 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             implementation(project(":ktobs-core"))
+            implementation(project(":ktobs-msgpack"))
 
             implementation(libs.ktor.core)
             implementation(libs.ktor.json)

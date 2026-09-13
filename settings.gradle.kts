@@ -19,6 +19,7 @@ plugins {
 rootProject.name = "ktobs"
 
 include("ktobs-core")
+include("ktobs-msgpack")
 include("ktobs-ktor")
 include("sample")
 include("tests")

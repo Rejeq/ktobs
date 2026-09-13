@@ -19,52 +19,36 @@ import kotlin.uuid.Uuid
  * @property onEvent Optional callback for handling incoming events
  */
 @OptIn(ExperimentalUuidApi::class)
-class ObsSession internal constructor(
+open class ObsSession internal constructor(
     val ws: WsSession,
     private val onEvent: ObsEventHandler? = null,
 ) {
-    private val activeUuids =
-        mutableUuidStore<CompletableDeferred<RequestResponseOpCode>>()
-    private val activeUuidLock = Mutex()
+    // Retyped from CompletableDeferred<RequestResponseOpCode> so that the
+    // same store can hold batch-level deferreds, which complete with a whole
+    // RequestBatchResponseOpCode (see ObsBatchSession).
+    internal val activeUuids =
+        mutableUuidStore<CompletableDeferred<OpCode>>()
+    internal val activeUuidLock = Mutex()
 
     private var identified: CompletableDeferred<Int>? = null
 
     /**
      * Acquires a unique UUID and executes the provided block with it.
-     * Ensures proper cleanup of UUID after block completion.
+     * Ensures proper cleanup of UUID after block completion. The block runs
+     * with this session as receiver, and the uuid is registered in this
+     * session's store, see [acquireUuidFor] for the shared implementation.
      *
      * @param block The code block to execute with the acquired UUID and
      *        response handler
      * @return The result of the block execution
      * @throws UnableAcquireUuidException if unable to generate a unique UUID
      */
-    suspend fun <T> acquireUuid(
+    open suspend fun <T> acquireUuid(
         block: suspend ObsSession.(
             uuid: Uuid,
             response: Deferred<RequestResponseOpCode>,
         ) -> T,
-    ): T {
-        val response = CompletableDeferred<RequestResponseOpCode>()
-
-        val uniqueUuid =
-            activeUuidLock.withLock {
-                activeUuids.register(response)
-            }
-
-        try {
-            return block(uniqueUuid, response)
-        } finally {
-            // NonCancellable: a cancelled caller must still unregister
-            // its uuid. A contended activeUuidLock would otherwise suspend
-            // in this finally and rethrow the cancellation, leaking the
-            // entry until session close.
-            withContext(NonCancellable) {
-                activeUuidLock.withLock {
-                    activeUuids.remove(uniqueUuid)
-                }
-            }
-        }
-    }
+    ): T = acquireUuidFor(this, activeUuids, activeUuidLock, block)
 
     /**
      * Reidentifies the session with new event subscriptions.
@@ -74,7 +58,7 @@ class ObsSession internal constructor(
      *         null if already in progress
      * @throws Exception if exception is thrown by [WsSession] implementation
      */
-    suspend fun reidentify(subs: ObsEventSubs): Int? {
+    open suspend fun reidentify(subs: ObsEventSubs): Int? {
         if (identified != null) {
             return null
         }
@@ -113,7 +97,7 @@ class ObsSession internal constructor(
      * @see kotlinx.serialization.json.Json.decodeFromJsonElement
      */
     inline fun <reified Data : Any> EventOpCode.get(): Data {
-        // TODO: Use context parameters in EventOpCode when it become stable
+        // Use context parameters in EventOpCode once they become stable.
         checkNotNull(eventData) { "eventData should not be null" }
 
         return ws.json.decodeFromJsonElement(eventData)
@@ -138,10 +122,14 @@ class ObsSession internal constructor(
             is IdentifiedOpCode -> {
                 identified?.complete(msg.negotiatedRpcVersion)
             }
+            // Op-7 and op-9 dispatch identically: look up the uuid, complete
+            // the deferred. Unknown uuid -> silent drop (existing op-7
+            // behavior).
             is RequestResponseOpCode -> {
-                val uuid = tryParseUuid(msg.requestId)
-                val response = activeUuids[uuid]
-                response?.complete(msg)
+                completeResponse(msg.requestId, msg)
+            }
+            is RequestBatchResponseOpCode -> {
+                completeResponse(msg.requestId, msg)
             }
             is EventOpCode -> {
                 onEvent?.invoke(this, msg)
@@ -149,6 +137,61 @@ class ObsSession internal constructor(
             else -> {
                 // Other OpCodes must be sent from client
                 throw ReceivedUnexpectedOpCode(msg)
+            }
+        }
+    }
+
+    private fun completeResponse(
+        requestId: String,
+        msg: OpCode,
+    ) {
+        val uuid = tryParseUuid(requestId)
+        val response = activeUuids[uuid]
+        response?.complete(msg)
+    }
+}
+
+/**
+ * Registers a fresh deferred in [store] under [storeLock], runs [block] with
+ * [receiver], the acquired uuid and the deferred (typed as a
+ * [RequestResponseOpCode]), and removes the entry afterwards.
+ *
+ * [receiver] and [store] are separate parameters on purpose: the block's
+ * requests must go through the ws of the session the block runs with, while
+ * the uuid must live in the store the dispatching pump reads. The two
+ * coincide for a plain session; an [ObsBatchSession] runs the block with
+ * itself (the queueing ws) but registers into its [ObsBatchSession.root].
+ */
+@OptIn(ExperimentalUuidApi::class)
+internal suspend fun <T> acquireUuidFor(
+    receiver: ObsSession,
+    store: UuidStore<CompletableDeferred<OpCode>>,
+    storeLock: Mutex,
+    block: suspend ObsSession.(
+        uuid: Uuid,
+        response: Deferred<RequestResponseOpCode>,
+    ) -> T,
+): T {
+    val response = CompletableDeferred<OpCode>()
+
+    val uniqueUuid =
+        storeLock.withLock {
+            store.register(response)
+        }
+
+    try {
+        @Suppress("UNCHECKED_CAST")
+        return receiver.block(
+            uniqueUuid,
+            response as Deferred<RequestResponseOpCode>,
+        )
+    } finally {
+        // NonCancellable: a cancelled caller must still unregister its uuid.
+        // A contended storeLock would otherwise suspend in this finally and
+        // rethrow the cancellation, leaking the entry until session close.
+        withContext(NonCancellable) {
+            storeLock.withLock {
+                store.remove(uniqueUuid)
             }
         }
     }

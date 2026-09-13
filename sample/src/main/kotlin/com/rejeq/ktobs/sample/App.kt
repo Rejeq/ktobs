@@ -88,6 +88,7 @@ fun main(): Unit =
         try {
             session.connect {
                 obsMain(eventFlow.asSharedFlow())
+                batchAnimationDemo()
 
                 // Wait for any incoming events
                 delay(500)

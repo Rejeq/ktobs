@@ -27,6 +27,43 @@ class ObsMessage(
 )
 
 /**
+ * A batched request ([RequestBatchOpCode]): several requests executed
+ * by the server in a single run, flushed by [ObsBatchSession].
+ *
+ * Sub-requests use the normal [RequestOpCode] shape; their `requestId` is
+ * optional for the server, but [ObsBatchSession] always stamps one so
+ * results can be correlated by id.
+ *
+ * @property requestId Unique id echoed back at the top level of the
+ *         [RequestBatchResponseOpCode].
+ * @property haltOnFailure Whether the server stops executing the batch at
+ *         the first failed request (ignored by the server under
+ *         [RequestBatchExecutionType.Parallel]).
+ * @property executionType How the server executes the batch.
+ * @property requests The batched sub-requests, in flush order.
+ */
+@Serializable
+class RequestBatchOpCode(
+    val requestId: String,
+    val haltOnFailure: Boolean = false,
+    val executionType: RequestBatchExecutionType =
+        RequestBatchExecutionType.SerialRealtime,
+    val requests: List<RequestOpCode> = emptyList(),
+) : OpCode
+
+/**
+ * Response to a batched request ([RequestBatchOpCode]).
+ *
+ * @property requestId The batch-level request id sent in the op-8 envelope.
+ * @property results Per-request results, in server-defined order.
+ */
+@Serializable
+class RequestBatchResponseOpCode(
+    val requestId: String,
+    val results: List<RequestResponseOpCode> = emptyList(),
+) : OpCode
+
+/**
  * Receives and deserializes an [OpCode] from the WebSocket connection.
  *
  * @return The deserialized operation code of type [T]
@@ -101,6 +138,8 @@ fun getSerializer(op: Int): KSerializer<out OpCode> =
         5 -> EventOpCode.serializer()
         6 -> RequestOpCode.serializer()
         7 -> RequestResponseOpCode.serializer()
+        8 -> RequestBatchOpCode.serializer()
+        9 -> RequestBatchResponseOpCode.serializer()
         else -> {
             throw SerializationException("'$op' OpCode is not expected")
         }
@@ -121,4 +160,6 @@ fun getOpCode(data: OpCode): Int =
         is EventOpCode -> 5
         is RequestOpCode -> 6
         is RequestResponseOpCode -> 7
+        is RequestBatchOpCode -> 8
+        is RequestBatchResponseOpCode -> 9
     }

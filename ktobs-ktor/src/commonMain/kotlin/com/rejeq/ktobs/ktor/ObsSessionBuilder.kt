@@ -14,7 +14,6 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-import kotlinx.serialization.json.Json
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
 
@@ -44,19 +43,14 @@ class ObsSessionBuilder(
     /** Incoming message handler */
     var receiver: (suspend (ObsSession) -> Unit) = ::runDefaultReceiver
 
-    var json: Json =
-        Json {
-            ignoreUnknownKeys = true
-        }
-
     /**
      * The wire codec used to encode and decode messages.
      *
-     * Defaults to [JsonWireCodec] built over [json]. Set this to
-     * [MsgPackWireCodec] to connect via the `obswebsocket.msgpack`
+     * Defaults to [JsonWireCodec], which enables `ignoreUnknownKeys`. Set
+     * this to [MsgPackWireCodec] to connect via the `obswebsocket.msgpack`
      * subprotocol, or provide a custom [ObsWireCodec] implementation.
      */
-    var codec: ObsWireCodec? = null
+    var codec: ObsWireCodec = JsonWireCodec()
 
     /**
      * Creates and initializes a new session.
@@ -69,8 +63,6 @@ class ObsSessionBuilder(
     suspend fun build(
         ctx: CoroutineContext = EmptyCoroutineContext,
     ): ObsSession {
-        val wsCodec = codec ?: JsonWireCodec(json)
-
         val wsRaw =
             client.webSocketSession(
                 method = HttpMethod.Get,
@@ -79,13 +71,13 @@ class ObsSessionBuilder(
             ) {
                 header(
                     HttpHeaders.SecWebSocketProtocol,
-                    wsCodec.subprotocol,
+                    codec.subprotocol,
                 )
             }
 
-        checkNegotiation(wsRaw, wsCodec)
+        checkNegotiation(wsRaw, codec)
 
-        val ws = KtorWsSession(wsRaw, json, wsCodec)
+        val ws = KtorWsSession(wsRaw, codec)
         val session = ws.authSession(password, eventSubs, onEvent)
 
         CoroutineScope(ctx).launch {
@@ -104,8 +96,6 @@ class ObsSessionBuilder(
      * @throws Exception if connection fails
      */
     suspend fun connect(block: suspend ObsSession.() -> Unit) {
-        val wsCodec = codec ?: JsonWireCodec(json)
-
         client.webSocket(
             method = HttpMethod.Get,
             host = host,
@@ -113,13 +103,13 @@ class ObsSessionBuilder(
             request = {
                 header(
                     HttpHeaders.SecWebSocketProtocol,
-                    wsCodec.subprotocol,
+                    codec.subprotocol,
                 )
             },
         ) {
-            checkNegotiation(this, wsCodec)
+            checkNegotiation(this, codec)
 
-            val ws = KtorWsSession(this, json, wsCodec)
+            val ws = KtorWsSession(this, codec)
             val session = ws.authSession(password, eventSubs, onEvent)
 
             launch {

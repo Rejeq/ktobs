@@ -24,9 +24,9 @@ import kotlinx.serialization.json.Json
  */
 class KtorWsSession(
     val ws: DefaultClientWebSocketSession,
-    override val json: Json,
-    private val codec: ObsWireCodec = JsonWireCodec(json),
+    private val codec: ObsWireCodec,
 ) : WsSession {
+    override val json: Json get() = codec.json
     override suspend fun receiveMessage(): ObsMessage =
         codec.decode(ws.incoming.receive())
 

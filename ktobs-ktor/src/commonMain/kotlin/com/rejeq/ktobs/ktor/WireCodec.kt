@@ -23,6 +23,9 @@ interface ObsWireCodec {
     /** The `Sec-WebSocket-Protocol` value to request for this encoding */
     val subprotocol: String
 
+    /** The JSON instance used for message and payload serialization */
+    val json: Json
+
     /**
      * Whether the server must negotiate [subprotocol] before messages can
      * be exchanged.
@@ -54,7 +57,7 @@ interface ObsWireCodec {
  * Messages are exchanged as UTF-8 encoded text frames.
  */
 class JsonWireCodec(
-    private val json: Json,
+    override val json: Json = defaultJson
 ) : ObsWireCodec {
     override val subprotocol: String = "obswebsocket.json"
 
@@ -86,7 +89,7 @@ class JsonWireCodec(
  * [requiresNegotiation].
  */
 class MsgPackWireCodec(
-    private val json: Json,
+    override val json: Json = defaultJson,
 ) : ObsWireCodec {
     override val subprotocol: String = "obswebsocket.msgpack"
 
@@ -111,4 +114,8 @@ class MsgPackWireCodec(
                 json.encodeToJsonElement(ObsMessage.serializer(), msg),
             ),
         )
+}
+
+private val defaultJson = Json {
+    ignoreUnknownKeys = true
 }

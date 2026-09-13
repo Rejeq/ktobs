@@ -3,8 +3,10 @@ package com.rejeq.ktobs
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
@@ -52,8 +54,14 @@ class ObsSession internal constructor(
         try {
             return block(uniqueUuid, response)
         } finally {
-            activeUuidLock.withLock {
-                activeUuids.remove(uniqueUuid)
+            // NonCancellable: a cancelled caller must still unregister
+            // its uuid. A contended activeUuidLock would otherwise suspend
+            // in this finally and rethrow the cancellation, leaking the
+            // entry until session close.
+            withContext(NonCancellable) {
+                activeUuidLock.withLock {
+                    activeUuids.remove(uniqueUuid)
+                }
             }
         }
     }

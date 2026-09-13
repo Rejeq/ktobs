@@ -38,15 +38,17 @@ class SceneItemsTest {
         }
     }
 
+    private suspend fun ObsSession.createTestItem(): Int =
+        createSceneItem(
+            sceneName = SCENE_NAME,
+            sourceName = SOURCE_NAME,
+            enabled = true,
+        )
+
     @Test
-    fun testSceneItems() =
+    fun testSceneItemCreation() =
         runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
-            val itemId =
-                createSceneItem(
-                    sceneName = SCENE_NAME,
-                    sourceName = SOURCE_NAME,
-                    enabled = true,
-                )
+            val itemId = createTestItem()
 
             val items = getSceneItemList(SCENE_NAME)
             println("Items: $items")
@@ -73,12 +75,22 @@ class SceneItemsTest {
                 println("Source info is: $sourceInfo")
             }
 
+            removeSceneItem(
+                sceneName = SCENE_NAME,
+                itemId = itemId,
+            )
+        }
+
+    @Test
+    fun testSceneItemTransform() =
+        runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
+            val itemId = createTestItem()
+
             val originalTransform =
                 getSceneItemTransform(
                     sceneName = SCENE_NAME,
                     sceneItemId = itemId,
                 )
-
             println("Transform is: $originalTransform")
 
             setSceneItemTransform(
@@ -93,6 +105,12 @@ class SceneItemsTest {
                         boundsHeight = 1.0F,
                     ),
             )
+        }
+
+    @Test
+    fun testSceneItemVisibility() =
+        runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
+            val itemId = createTestItem()
 
             setSceneItemEnabled(
                 sceneName = SCENE_NAME,
@@ -118,6 +136,12 @@ class SceneItemsTest {
                     sceneItemId = itemId,
                 )
             assertTrue(locked)
+        }
+
+    @Test
+    fun testSceneItemOrdering() =
+        runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
+            val itemId = createTestItem()
 
             getSceneItemIndex(
                 sceneName = SCENE_NAME,
@@ -129,6 +153,12 @@ class SceneItemsTest {
                 id = itemId,
                 index = 0,
             )
+        }
+
+    @Test
+    fun testSceneItemBlendMode() =
+        runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
+            val itemId = createTestItem()
 
             setSceneItemBlendMode(
                 sceneName = SCENE_NAME,
@@ -142,6 +172,12 @@ class SceneItemsTest {
                     sceneItemId = itemId,
                 )
             assertEquals(BlendMode.Normal, blendMode)
+        }
+
+    @Test
+    fun testSceneItemDuplicateAndRemove() =
+        runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
+            val itemId = createTestItem()
 
             val duplicatedItemId =
                 duplicateSceneItem(

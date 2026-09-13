@@ -97,8 +97,9 @@ private fun isVersionGreater(
         val part1 = v1Parts.getOrElse(i) { 0 }
         val part2 = v2Parts.getOrElse(i) { 0 }
 
-        if (part1 > part2) return true
-        if (part1 < part2) return false
+        if (part1 != part2) {
+            return part1 > part2
+        }
     }
 
     return false

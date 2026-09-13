@@ -35,7 +35,7 @@ class OutputsTest {
             println("Available outputs: $outputs")
 
             requestCanFailWith(RequestCode.InvalidResourceState) {
-                var camActive = getVirtualCamStatus()
+                val camActive = getVirtualCamStatus()
                 println("Initial virtual cam status: $camActive")
 
                 requestCanFailWith(RequestCode.OutputRunning) {

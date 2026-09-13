@@ -48,8 +48,6 @@ class SceneTest {
     @Test
     fun testScenes() =
         runObsTest(setup = { setup() }, cleanup = { cleanup() }) {
-            val oldSceneList = getSceneList()
-
             createScene(SCENE_NAME)
 
             requestCanFailWith(RequestCode.ResourceAlreadyExists) {

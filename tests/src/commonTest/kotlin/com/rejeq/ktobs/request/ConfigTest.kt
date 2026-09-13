@@ -19,7 +19,6 @@ class ConfigTest {
     }
 
     private var oldProfileName: String? = null
-    private var oldSceneCollection: String? = null
     private var oldRecordDir: String? = null
 
     suspend fun ObsSession.cleanup() {
@@ -41,7 +40,7 @@ class ConfigTest {
     }
 
     @Test
-    fun testConfig() =
+    fun testConfigProfiles() =
         runObsTest(cleanup = { cleanup() }) {
             val profiles = getProfileList()
             oldProfileName = profiles.currentProfileName
@@ -59,8 +58,7 @@ class ConfigTest {
                 return@waitUntil false
             }
 
-            val test = getProfileList()
-            println("Profiles: $test")
+            println("Profiles: ${getProfileList()}")
 
             setCurrentProfile(PROFILE_NAME)
 
@@ -74,16 +72,26 @@ class ConfigTest {
                 category = "Output",
                 name = "Mode",
             )
+        }
 
+    @Test
+    fun testConfigSceneCollections() =
+        runObsTest(cleanup = { cleanup() }) {
             val scenes = getSceneCollectionList()
             println("Scene collection: ${scenes.collections}")
 
-            oldSceneCollection = scenes.currentName
             if (!scenes.collections.contains(SCENE_COLLECTION_NAME)) {
                 createSceneCollection(SCENE_COLLECTION_NAME)
             }
             setCurrentSceneCollection(SCENE_COLLECTION_NAME)
 
+            val updated = getSceneCollectionList()
+            assertTrue(updated.collections.contains(SCENE_COLLECTION_NAME))
+        }
+
+    @Test
+    fun testConfigPersistentData() =
+        runObsTest(cleanup = { cleanup() }) {
             setPersistentData(
                 realm = DataRealm.Profile,
                 slotName = "test-slot",
@@ -96,7 +104,11 @@ class ConfigTest {
                     slotName = "test-slot",
                 )
             println("Persistent data: $persistentData")
+        }
 
+    @Test
+    fun testConfigRecording() =
+        runObsTest(cleanup = { cleanup() }) {
             oldRecordDir = getRecordDirectory()
 
             if (isVersionSupported("5.3.0")) {
@@ -104,7 +116,11 @@ class ConfigTest {
                     setRecordDirectory("test-records")
                 }
             }
+        }
 
+    @Test
+    fun testConfigStreamAndVideo() =
+        runObsTest(cleanup = { cleanup() }) {
             val service = getStreamServiceSettings()
             println("service settings: ${service.type} -  ${service.settings}")
 

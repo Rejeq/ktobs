@@ -4,6 +4,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -31,12 +32,23 @@ import kotlin.coroutines.coroutineContext
  * All fields are only touched under the owning [BatchState]'s lock.
  */
 internal class BlockHandle {
+    /**
+     * Job running the block. A handle whose job is no longer active belongs
+     * to a dead block: it is excluded from flushes even while its cleanup is
+     * still pending.
+     */
+    internal var job: Job? = null
+
     internal var pending: Boolean = true
 
     internal var inFlight: Boolean = false
 
+    /** Whether the job has neither completed nor been cancelled. */
+    internal val alive: Boolean
+        get() = job?.isActive != false
+
     internal val active: Boolean
-        get() = pending || inFlight
+        get() = alive && (pending || inFlight)
 }
 
 /**
@@ -96,9 +108,21 @@ internal class BatchState {
         }
     }
 
-    /** Registers a freshly launched block as PENDING. */
-    suspend fun addBlock(handle: BlockHandle) {
-        lock.withLock { activeBlocks += handle }
+    /**
+     * Registers a freshly launched block as PENDING and attaches [job], the
+     * coroutine that runs it.
+     *
+     * A job that is already complete is skipped: its completion handler may
+     * have run before this call, in which case nothing would ever remove the
+     * handle from [activeBlocks]. A lazily started job is not complete yet
+     * and is registered normally.
+     */
+    suspend fun addBlock(handle: BlockHandle, job: Job) {
+        lock.withLock {
+            if (job.isCompleted) return
+            handle.job = job
+            activeBlocks += handle
+        }
     }
 
     /** Removes a block whose coroutine has completed (or was cancelled). */
@@ -176,13 +200,16 @@ internal class BatchState {
 
     /**
      * Takes everything currently queued, dropping entries whose owning block
-     * is no longer alive (cancelled pre-flush): those requests were never
+     * is no longer alive: either its cleanup already ran, or its job is no
+     * longer active (completed or cancelling). Those requests were never
      * sent, and flushing them would execute work nobody is waiting for.
      */
     suspend fun drainQueue(): List<Pair<RequestOpCode, BlockHandle>> =
         lock.withLock {
             val snapshot =
-                queue.filter { (_, handle) -> handle in activeBlocks }
+                queue.filter { (_, handle) ->
+                    handle in activeBlocks && handle.alive
+                }
             queue.clear()
 
             snapshot

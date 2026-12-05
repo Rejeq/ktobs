@@ -2,6 +2,7 @@ package com.rejeq.ktobs
 
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
@@ -103,26 +104,15 @@ class ObsBatchSession(
      */
     suspend fun batch(block: suspend ObsBatchSession.() -> Unit) {
         val handle = BlockHandle()
-        batchWs.state.addBlock(handle)
 
         val batcher = this
         val job =
             CoroutineScope(coroutineContext + BatchBlockKey(handle))
-                .launch {
-                    try {
-                        batcher.block()
-                    } finally {
-                        batchWs.state.removeBlock(handle)
-                    }
-                }
+                .launch(start = CoroutineStart.LAZY) { batcher.block() }
 
-        // A coroutine cancelled before its first dispatch never runs its
-        // body, so the finally above leaks the PENDING handle
-        // and wedges every later `send()` into a permanent quiescence hang.
-        // invokeOnCompletion fires even when the body never started;
-        // A block whose body did run is removed twice, the second removal
-        // is a harmless no-op.
         job.invokeOnCompletion { batchWs.removeBlockAsync(handle) }
+        batchWs.state.addBlock(handle, job)
+        job.start()
     }
 
     /**

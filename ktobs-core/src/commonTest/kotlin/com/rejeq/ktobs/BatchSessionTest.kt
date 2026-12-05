@@ -30,6 +30,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.coroutines.CoroutineContext
 
@@ -283,6 +284,31 @@ class BatchSessionTest {
             // finds nothing and nothing ever reaches the server.
             assertFalse(batcher.send())
             assertTrue(session.clientToServer.isEmpty)
+        }
+
+    @Test
+    fun testDrainQueueDropsRequestsOfInactiveJobs() =
+        runTest {
+            val state = BatchState()
+            val handle = BlockHandle()
+            val gate = CompletableDeferred<Unit>()
+            val blockJob = launch { gate.await() }
+            state.addBlock(handle, blockJob)
+
+            state.enqueue(
+                RequestOpCode("Test", "request", JsonPrimitive("data")),
+                handle,
+            )
+            state.markInFlight(handle)
+            assertTrue(handle.active)
+
+            // The handle is still tracked (no completion cleanup has run),
+            // but the block's job is no longer active: its request must not
+            // be flushed anyway.
+            blockJob.cancel()
+
+            assertFalse(handle.active)
+            assertTrue(state.drainQueue().isEmpty())
         }
 
     @Test

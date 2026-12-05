@@ -2,7 +2,6 @@ package com.rejeq.ktobs
 
 import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.serialization.Serializable
-import org.kotlincrypto.hash.sha2.SHA256
 import kotlin.io.encoding.Base64
 
 const val RPC_VERSION: Int = 1
@@ -151,4 +150,4 @@ internal fun encodeAuthPassword(
 private fun base64(str: ByteArray): String = Base64.encode(str)
 
 private fun sha256(str: String): ByteArray =
-    SHA256().digest(str.encodeToByteArray())
+    sha256(str.encodeToByteArray())

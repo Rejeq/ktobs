@@ -15,7 +15,11 @@ value class SourceCapabilities(
      * @return true if all specified capabilities are present
      */
     operator fun contains(subs: SourceCapabilities): Boolean =
-        if (subs.value == 0) value == 0 else (value and subs.value) != 0
+        if (subs.value == 0) {
+            value == 0
+        } else {
+            (value and subs.value) == subs.value
+        }
 
     /**
      * Combines this capability set with another.

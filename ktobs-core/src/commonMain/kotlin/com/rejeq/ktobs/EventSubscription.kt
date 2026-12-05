@@ -19,7 +19,11 @@ value class ObsEventSubs(
      * @return true if all specified subscriptions are present
      */
     operator fun contains(subs: ObsEventSubs): Boolean =
-        if (subs.value == 0) value == 0 else (value and subs.value) != 0
+        if (subs.value == 0) {
+            value == 0
+        } else {
+            (value and subs.value) == subs.value
+        }
 
     /**
      * Combines this subscription set with another.

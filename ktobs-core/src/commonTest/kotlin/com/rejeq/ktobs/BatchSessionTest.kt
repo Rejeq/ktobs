@@ -538,6 +538,63 @@ class BatchSessionTest {
             assertEquals(8, session.clientToServer.receive().op)
             assertTrue(session.clientToServer.isEmpty)
         }
+
+    @Test
+    fun testNonBatchResponseOpcodeFailsTyped() =
+        mockBatchApplication { batcher, session ->
+            val stranded = CompletableDeferred<Throwable>()
+            val server = MockServerWsSession(session)
+
+            val serverJob =
+                launch {
+                    val msg = session.clientToServer.receive()
+                    assertEquals(8, msg.op)
+                    val envelope =
+                        Json.decodeFromJsonElement(
+                            JsonObject.serializer(),
+                            msg.d,
+                        )
+
+                    // An op-7 carrying the BATCH's requestId: it completes
+                    // the batch-level deferred with the wrong opcode type.
+                    server.sendMessage(
+                        RequestResponseOpCode(
+                            requestType = "CreateScene",
+                            requestId =
+                                envelope
+                                    .getValue("requestId")
+                                    .jsonPrimitive
+                                    .content,
+                            requestStatus =
+                                RequestStatus(
+                                    result = true,
+                                    code = RequestCode.Success,
+                                ),
+                        ),
+                    )
+                }
+
+            batcher.batch {
+                try {
+                    callUnitMethod("CreateScene")
+                    stranded.complete(IllegalStateException("not halted"))
+                } catch (e: ObsRequestHaltedException) {
+                    stranded.complete(e)
+                }
+            }
+
+            assertFailsWith<ReceivedUnexpectedOpCode> { batcher.send() }
+
+            // The flush's cleanup still failed its snapshot waiter instead
+            // of stranding it.
+            assertIs<ObsRequestHaltedException>(
+                withDefaultDispatcher {
+                    withTimeout<Throwable>(1_000L) { stranded.await() }
+                },
+            )
+
+            serverJob.join()
+        }
 }
 
 /**

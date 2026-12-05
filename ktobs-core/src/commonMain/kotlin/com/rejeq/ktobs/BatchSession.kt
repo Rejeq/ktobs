@@ -142,6 +142,7 @@ class ObsBatchSession(
      *        the server under [RequestBatchExecutionType.Parallel].
      * @param executionType How the server executes the batch; see
      *        [RequestBatchExecutionType] for the per-mode quirks.
+     * @throws ReceivedUnexpectedOpCode on a non-batch response opcode
      * @return Whether anything was flushed (false for an empty queue, in
      *         which case no message is sent)
      */
@@ -202,9 +203,9 @@ class ObsBatchSession(
                     ),
                 )
 
-                val response =
-                    batchDeferred.await() as? RequestBatchResponseOpCode
-                        ?: error("Unexpected opcode completing a batch entry")
+                val received = batchDeferred.await()
+                val response = received as? RequestBatchResponseOpCode
+                    ?: throw ReceivedUnexpectedOpCode(received)
 
                 // Distribute per result by requestId, NEVER by index: with
                 // haltOnFailure the results array may be shorter than the

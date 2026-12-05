@@ -184,15 +184,11 @@ internal class BatchState {
         while (true) {
             val signal =
                 lock.withLock {
-                    if (activeBlocks.none { it.active }) {
-                        null
-                    } else {
-                        quiescenceSignal
-                            ?: CompletableDeferred<Unit>().also {
-                                quiescenceSignal = it
-                            }
+                    if (isQuiescent()) return
+                    quiescenceSignal ?: CompletableDeferred<Unit>().also {
+                        quiescenceSignal = it
                     }
-                } ?: return
+                }
 
             signal.await()
         }
@@ -216,8 +212,11 @@ internal class BatchState {
         }
 
     /** Must be called under [lock]. */
+    private fun isQuiescent(): Boolean = activeBlocks.none { it.active }
+
+    /** Must be called under [lock]. */
     private fun notifyQuiescence() {
-        if (activeBlocks.none { it.active }) {
+        if (isQuiescent()) {
             quiescenceSignal?.let { signal ->
                 quiescenceSignal = null
                 signal.complete(Unit)

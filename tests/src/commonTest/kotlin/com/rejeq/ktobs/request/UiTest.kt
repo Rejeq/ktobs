@@ -20,7 +20,13 @@ class UiTest {
     suspend fun ObsSession.setup() {
         tryObsRequest {
             createScene(SCENE_NAME)
+        }
+
+        tryObsRequest {
             setCurrentProgramScene(SCENE_NAME)
+        }
+
+        tryObsRequest {
             createInput(
                 sceneName = SCENE_NAME,
                 name = SOURCE_NAME,

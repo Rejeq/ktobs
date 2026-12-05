@@ -20,6 +20,8 @@ class ConfigTest {
 
     private var oldProfileName: String? = null
     private var oldRecordDir: String? = null
+    private var oldSceneCollection: String? = null
+    private var oldStreamSettings: GetStreamServiceSettingsResponse? = null
 
     suspend fun ObsSession.cleanup() {
         oldProfileName?.let {
@@ -31,6 +33,18 @@ class ConfigTest {
         oldRecordDir?.let {
             tryObsRequest {
                 setRecordDirectory(it)
+            }
+        }
+
+        oldStreamSettings?.let {
+            tryObsRequest {
+                setStreamServiceSettings(it.type, it.settings)
+            }
+        }
+
+        oldSceneCollection?.let {
+            tryObsRequest {
+                setCurrentSceneCollection(it)
             }
         }
 
@@ -46,16 +60,14 @@ class ConfigTest {
             oldProfileName = profiles.currentProfileName
             println("Profiles: $profiles")
 
-            // Wait until profile created
-            waitUntil {
-                val profiles = getProfileList()
-                if (profiles.profiles.contains(PROFILE_NAME)) {
-                    return@waitUntil true
-                }
-
-                println("Creating profile")
+            // A stale profile from an interrupted earlier run is fine: the
+            // request fails as already-existing and the wait below passes.
+            tryObsRequest {
                 createProfile(PROFILE_NAME)
-                return@waitUntil false
+            }
+
+            waitUntil {
+                PROFILE_NAME in getProfileList().profiles
             }
 
             println("Profiles: ${getProfileList()}")
@@ -78,6 +90,7 @@ class ConfigTest {
     fun testConfigSceneCollections() =
         runObsTest(cleanup = { cleanup() }) {
             val scenes = getSceneCollectionList()
+            oldSceneCollection = scenes.currentName
             println("Scene collection: ${scenes.collections}")
 
             if (!scenes.collections.contains(SCENE_COLLECTION_NAME)) {
@@ -86,7 +99,7 @@ class ConfigTest {
             setCurrentSceneCollection(SCENE_COLLECTION_NAME)
 
             val updated = getSceneCollectionList()
-            assertTrue(updated.collections.contains(SCENE_COLLECTION_NAME))
+            assertEquals(SCENE_COLLECTION_NAME, updated.currentName)
         }
 
     @Test
@@ -122,6 +135,7 @@ class ConfigTest {
     fun testConfigStreamAndVideo() =
         runObsTest(cleanup = { cleanup() }) {
             val service = getStreamServiceSettings()
+            oldStreamSettings = service
             println("service settings: ${service.type} -  ${service.settings}")
 
             setStreamServiceSettings(

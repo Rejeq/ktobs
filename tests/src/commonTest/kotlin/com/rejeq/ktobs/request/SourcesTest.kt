@@ -15,7 +15,7 @@ class SourcesTest {
     companion object {
         private const val SCENE_NAME = "sources-test-scene"
         private const val SOURCE_NAME = "sources-test-item"
-        private const val SCREENSHOT_PATH = "./test-obs-screenshot.png"
+        private const val SCREENSHOT_PATH = "./ktobs-test-screenshot.png"
     }
 
     suspend fun ObsSession.setup() {

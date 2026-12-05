@@ -39,16 +39,53 @@ class BatchTest {
     companion object {
         const val SCENE_NAME = "Batch Test Scene"
         const val SCENE_NEW_NAME = "Batch Test Scene 2"
+        const val PURGE_ATTEMPTS = 5
+        const val PURGE_RETRY_DELAY_MS = 100L
+    }
+
+    /**
+     * Removes every scene carrying a test name, including duplicates left
+     * behind by an interrupted earlier run.
+     */
+    private suspend fun ObsSession.removeTestScenes() {
+        val names = setOf(SCENE_NAME, SCENE_NEW_NAME)
+
+        repeat(PURGE_ATTEMPTS) {
+            val leftovers = getSceneList().scenes.filter { it.name in names }
+            if (leftovers.isEmpty()) {
+                return
+            }
+
+            leftovers.forEach { scene ->
+                tryObsRequest {
+                    val uuid = scene.uuid
+                    if (uuid != null) {
+                        removeScene(uuid = uuid)
+                    } else {
+                        removeScene(name = scene.name)
+                    }
+                }
+            }
+
+            // OBS can briefly report a freshly created scene as canvas-less;
+            // give it a moment to settle before retrying.
+            withDefaultDispatcher {
+                delay(PURGE_RETRY_DELAY_MS)
+            }
+        }
+
+        val leftovers = getSceneList().scenes.filter { it.name in names }
+        check(leftovers.isEmpty()) {
+            "Test scenes were not removed: ${leftovers.map { it.name }}"
+        }
     }
 
     suspend fun ObsSession.setup() {
-        tryObsRequest { removeScene(SCENE_NAME) }
-        tryObsRequest { removeScene(SCENE_NEW_NAME) }
+        removeTestScenes()
     }
 
     suspend fun ObsSession.cleanup() {
-        tryObsRequest { removeScene(SCENE_NAME) }
-        tryObsRequest { removeScene(SCENE_NEW_NAME) }
+        removeTestScenes()
     }
 
     @Test

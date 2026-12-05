@@ -5,9 +5,13 @@ import com.rejeq.ktobs.ktor.ObsSessionBuilder
 import com.rejeq.ktobs.ktor.ObsWireCodec
 import com.rejeq.ktobs.request.general.getVersion
 import io.ktor.client.plugins.websocket.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlin.test.assertEquals
 
 fun runObsTest(
@@ -18,32 +22,51 @@ fun runObsTest(
     cleanup: suspend (ObsSession).() -> Unit = {},
     test: suspend (ObsSession).() -> Unit,
 ) {
-    val client =
-        httpClient {
-            install(WebSockets) {
-                pingIntervalMillis = 20_000
-            }
-        }
-
     runTest {
-        val session =
-            ObsSessionBuilder(client).apply {
-                host = "127.0.0.1"
-                port = 4455
-                password = "12345678"
-                eventSubs = subs
-                onEvent = eventHandler
-                this.codec = codec
+        val client =
+            httpClient {
+                install(WebSockets) {
+                    pingIntervalMillis = 20_000
+                }
             }
 
-        session.connect {
-            try {
-                setup()
-                test()
-            } finally {
-                println("Clean up started")
-                cleanup()
+        try {
+            val session =
+                ObsSessionBuilder(client).apply {
+                    host = "127.0.0.1"
+                    port = 4455
+                    password = "12345678"
+                    eventSubs = subs
+                    onEvent = eventHandler
+                    this.codec = codec
+                }
+
+            session.connect {
+                var testFailure: Throwable? = null
+                try {
+                    setup()
+                    test()
+                } catch (e: Throwable) {
+                    testFailure = e
+                    throw e
+                } finally {
+                    println("Clean up started")
+                    try {
+                        cleanup()
+                    } catch (e: Throwable) {
+                        // Do not mask the original failure with a cleanup
+                        // error.
+                        if (testFailure != null) {
+                            println("Cleanup failed: ${e.message}")
+                            e.printStackTrace()
+                        } else {
+                            throw e
+                        }
+                    }
+                }
             }
+        } finally {
+            client.close()
         }
     }
 }
@@ -70,10 +93,21 @@ inline fun requestCanFailWith(
     }
 }
 
-inline fun waitUntil(block: () -> Boolean) {
-    while (true) {
-        if (block()) {
-            break
+/**
+ * Polls [block] until it returns true or [timeoutMillis] elapses.
+ *
+ * Runs on [Dispatchers.Default] so the timeout and the interval use real
+ * time even when called from `runTest`, whose virtual clock would otherwise
+ * skip the delay.
+ */
+suspend fun waitUntil(
+    timeoutMillis: Long = 10_000,
+    intervalMillis: Long = 25,
+    block: suspend () -> Boolean,
+) = withContext(Dispatchers.Default) {
+    withTimeout(timeoutMillis) {
+        while (!block()) {
+            delay(intervalMillis)
         }
     }
 }

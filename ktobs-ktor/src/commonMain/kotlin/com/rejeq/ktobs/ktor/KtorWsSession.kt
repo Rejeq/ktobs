@@ -12,6 +12,8 @@ import io.ktor.client.plugins.websocket.DefaultClientWebSocketSession
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.DelicateCoroutinesApi
+import kotlinx.coroutines.channels.ClosedReceiveChannelException
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
@@ -34,17 +36,24 @@ class KtorWsSession(
         ws.outgoing.send(codec.encode(msg))
     }
 
-    override suspend fun getCloseReason(): ObsCloseReason? =
-        ws.closeReason.await()?.let { reason ->
-            ObsCloseReason(reason.code, reason.message)
+    @OptIn(DelicateCoroutinesApi::class)
+    override suspend fun getCloseReason(): ObsCloseReason? {
+        // `incoming` may close just before `closeReason` completes during the
+        // close handshake; in that window, await the real close code.
+        if (ws.incoming.isClosedForReceive || ws.closeReason.isCompleted) {
+            return ws.closeReason.await()?.let { reason ->
+                ObsCloseReason(reason.code, reason.message)
+            }
         }
+
+        return null
+    }
 
     /** Closes OBS session */
     suspend fun close(
         reason: CloseReason = CloseReason(CloseReason.Codes.NORMAL, ""),
     ) {
         ws.close(reason)
-        ws.incoming.cancel()
     }
 }
 
@@ -72,6 +81,8 @@ suspend fun runDefaultReceiver(session: ObsSession): Unit =
             } catch (_: ReceivedUnexpectedUuid) {
             }
         }
+    } catch (_: ClosedReceiveChannelException) {
+        // Normal connection close
     } finally {
         session.cancelAllUuids(
             CancellationException("Session receiver was closed"),

@@ -43,6 +43,7 @@ fun runObsTest(
 
             session.connect {
                 var testFailure: Throwable? = null
+                var cleanupFailure: Throwable? = null
                 try {
                     setup()
                     test()
@@ -58,12 +59,13 @@ fun runObsTest(
                         // error.
                         if (testFailure != null) {
                             println("Cleanup failed: ${e.message}")
-                            e.printStackTrace()
+                            println(e.stackTraceToString())
                         } else {
-                            throw e
+                            cleanupFailure = e
                         }
                     }
                 }
+                cleanupFailure?.let { throw it }
             }
         } finally {
             client.close()

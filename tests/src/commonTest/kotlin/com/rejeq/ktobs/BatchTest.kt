@@ -50,7 +50,7 @@ class BatchTest {
     private suspend fun ObsSession.removeTestScenes() {
         val names = setOf(SCENE_NAME, SCENE_NEW_NAME)
 
-        repeat(PURGE_ATTEMPTS) {
+        repeat(PURGE_ATTEMPTS) { _ ->
             val leftovers = getSceneList().scenes.filter { it.name in names }
             if (leftovers.isEmpty()) {
                 return

@@ -47,7 +47,6 @@ kotlin {
     linuxX64()
     linuxArm64()
     watchosSimulatorArm64()
-    watchosArm32()
     watchosArm64()
     tvosSimulatorArm64()
     tvosArm64()
@@ -55,22 +54,19 @@ kotlin {
 
     // Tier 3
     mingwX64()
+    watchosDeviceArm64()
+
+    addDeprecatedAndroidNativeTargets()
+}
+
+// Deprecated since Kotlin 2.5.0, see
+// https://kotlinlang.org/docs/native-target-support.html
+@Suppress("DEPRECATION")
+fun KotlinMultiplatformExtension.addDeprecatedAndroidNativeTargets() {
     androidNativeArm32()
     androidNativeArm64()
     androidNativeX86()
     androidNativeX64()
-    watchosDeviceArm64()
-
-    addDeprecatedAppleX64Targets()
-}
-
-// Deprecated since Kotlin 2.3.20, see
-// https://kotlinlang.org/docs/native-target-support.html
-@Suppress("DEPRECATION")
-fun KotlinMultiplatformExtension.addDeprecatedAppleX64Targets() {
-    macosX64()
-    watchosX64()
-    tvosX64()
 }
 
 fun Project.isDependOnKtor(): Boolean = this.name == "ktobs-ktor" || isTests()

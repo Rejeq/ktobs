@@ -1,6 +1,5 @@
 package com.rejeq.ktobs
 
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -13,7 +12,6 @@ import kotlin.uuid.Uuid
  *
  * @param T The type of values stored.
  */
-@OptIn(ExperimentalUuidApi::class)
 fun <T> mutableUuidStore(): UuidStore<T> = UuidStore()
 
 /**
@@ -25,7 +23,6 @@ fun <T> mutableUuidStore(): UuidStore<T> = UuidStore()
  * @param store The initial mutable map.
  *        Useful for testing.
  */
-@OptIn(ExperimentalUuidApi::class)
 class UuidStore<T> internal constructor(
     private var currUuid: Uuid = Uuid.fromLongs(0, 0),
     private val maxValue: ULong = ULong.MAX_VALUE,

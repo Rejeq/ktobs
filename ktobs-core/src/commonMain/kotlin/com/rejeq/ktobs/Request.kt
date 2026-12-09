@@ -4,7 +4,6 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.serializer
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 @Serializable
@@ -61,7 +60,6 @@ suspend inline fun <reified Output> ObsSession.callMethod(
  * @return The deserialized response data
  * @throws ObsRequestException if the request fails
  */
-@OptIn(ExperimentalUuidApi::class)
 suspend inline fun <reified Output, reified Input> ObsSession.callMethod(
     type: String,
     data: Input?,
@@ -85,7 +83,6 @@ suspend inline fun <reified Output, reified Input> ObsSession.callMethod(
  * @return The deserialized response data
  * @throws ObsRequestException if the request fails
  */
-@OptIn(ExperimentalUuidApi::class)
 suspend fun <Output, Input> ObsSession.callMethod(
     type: String,
     data: Input?,
@@ -114,7 +111,6 @@ suspend inline fun ObsSession.callUnitMethod(type: String) =
  * @param data The request parameters to send
  * @throws ObsRequestException if the request fails
  */
-@OptIn(ExperimentalUuidApi::class)
 suspend inline fun <reified Input> ObsSession.callUnitMethod(
     type: String,
     data: Input?,
@@ -128,7 +124,6 @@ suspend inline fun <reified Input> ObsSession.callUnitMethod(
  * @param inputSer The serializer of input type
  * @throws ObsRequestException if the request fails
  */
-@OptIn(ExperimentalUuidApi::class)
 suspend fun <Input> ObsSession.callUnitMethod(
     type: String,
     data: Input?,
@@ -146,7 +141,6 @@ suspend fun <Input> ObsSession.callUnitMethod(
  * @param data The request parameters to send
  * @param inputSer The serializer of input type
  */
-@OptIn(ExperimentalUuidApi::class)
 private suspend fun <Input> ObsSession.sendRequest(
     requestType: String,
     uuid: Uuid,

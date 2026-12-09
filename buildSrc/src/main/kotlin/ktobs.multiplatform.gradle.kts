@@ -1,5 +1,3 @@
-@file:OptIn(ExperimentalWasmDsl::class)
-
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -32,6 +30,8 @@ kotlin {
 
     // https://youtrack.jetbrains.com/issue/KTOR-7290/Support-wasmWasi-target
     if (!project.isDependOnKtor()) {
+        @OptIn(ExperimentalWasmDsl::class)
+        @Suppress("DEPRECATION")
         wasmWasi {
             nodejs()
         }

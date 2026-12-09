@@ -9,7 +9,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -56,7 +55,6 @@ import kotlin.uuid.Uuid
  * @property parent The session this batcher is forked from. May be another
  *           [ObsBatchSession]; the underlying queue/ws is then shared.
  */
-@OptIn(ExperimentalUuidApi::class)
 class ObsBatchSession(
     parent: ObsSession,
 ) : ObsSession(

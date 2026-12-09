@@ -8,7 +8,6 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.decodeFromJsonElement
-import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
@@ -18,7 +17,6 @@ import kotlin.uuid.Uuid
  * @property ws The underlying WebSocket session
  * @property onEvent Optional callback for handling incoming events
  */
-@OptIn(ExperimentalUuidApi::class)
 open class ObsSession internal constructor(
     val ws: WsSession,
     private val onEvent: ObsEventHandler? = null,
@@ -162,7 +160,6 @@ open class ObsSession internal constructor(
  * coincide for a plain session; an [ObsBatchSession] runs the block with
  * itself (the queueing ws) but registers into its [ObsBatchSession.root].
  */
-@OptIn(ExperimentalUuidApi::class)
 internal suspend fun <T> acquireUuidFor(
     receiver: ObsSession,
     store: UuidStore<CompletableDeferred<OpCode>>,
@@ -197,7 +194,6 @@ internal suspend fun <T> acquireUuidFor(
     }
 }
 
-@OptIn(ExperimentalUuidApi::class)
 private fun tryParseUuid(uuidString: String): Uuid =
     try {
         Uuid.parse(uuidString)

@@ -10,6 +10,10 @@ The library is available on Maven Central. It consists of two modules:
 - `ktobs-core`: Core functionality and API
 - `ktobs-ktor`: Ktor-based WebSocket implementation
 
+> **Note:** ktobs publishes its multiplatform artifacts in the Kotlin archive
+> format (`.kar`). Consumers of non-JVM targets need Kotlin 2.5.0 or newer;
+> JVM consumers are unaffected by the archive format.
+
 #### Kotlin DSL
 
 ```kotlin

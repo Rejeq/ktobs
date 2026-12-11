@@ -1,5 +1,5 @@
 group = "io.github.rejeq"
-version = "0.5.0"
+version = "0.6.0"
 
 plugins {
     id("com.vanniktech.maven.publish")
